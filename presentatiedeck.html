@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<!--
+  Presentatiedeck — Workshop Claude Code (9 juni 2026)
+  ====================================================
+  Dit is de PRESENTATIELAAG (een view), GEEN tweede bron-van-waarheid.
+  Inhoud komt uit de canon:
+    - tijdlijn + timer-doelen ← draaiboek-38min.md
+    - prompts (startblokken)  ← daadjes-prompts.md
+    - Beat 4 (context-mgmt)   ← context-management-beat.md   (zaal blijft op "bureau"; "harnas" = facilitator-intern, valt níét in de zaal)
+    - pijlers / vuistregel    ← claude-code-vs-chatgpt-notebooklm.md
+    - slot / landkaart        ← afsluiting-regisseren.md
+  Pas je een beat aan, pas 'm dan in de canon aan en spiegel hier — niet andersom.
+
+  Eén zelfstandig bestand, geen externe afhankelijkheden (werkt offline / op API-key-laptops).
+  Bediening: ← → (of spatie) bladeren · T timer start/pauze · R timer reset · F volledig scherm · H hints
+-->
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presentatiedeck — Workshop Claude Code</title>
+<style>
+  :root {
+    --bg:     #FAF6F0;   /* warme crème — leesbaar op een beamer in een lichte zaal */
+    --ink:    #2A2622;   /* warm bijna-zwart */
+    --muted:  #8C8279;   /* secundair */
+    --clay:   #C2553A;   /* accent — de "warme collega" */
+    --clay-soft:#F0E0D8;
+    --line:   #E7DECF;   /* hairline */
+    --card:   #FFFDF9;
+    /* timer-toestanden */
+    --idle:  #B7AFA4;
+    --ok:    #2F8F6B;
+    --warn:  #D08A2E;
+    --over:  #C24A3A;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .deck { display:flex; flex-direction:column; height:100vh; }
+
+  /* ---------- chrome (vaste balken) ---------- */
+  .chrome {
+    flex: 0 0 auto;
+    display:flex; align-items:center; gap:1.5rem;
+    padding: 0 2.2rem;
+    color: var(--muted);
+    font-size: clamp(.7rem, 1.1vw, .9rem);
+    letter-spacing:.02em;
+  }
+  .chrome.top    { height: 4.2rem; border-bottom:1px solid var(--line); }
+  .chrome.bottom { height: 3rem;   border-top:1px solid var(--line); }
+
+  .wordmark { font-weight:600; color:var(--ink); }
+  .wordmark .dot { color:var(--clay); }
+  .beat {
+    margin-left:auto; margin-right:auto;
+    text-transform:uppercase; letter-spacing:.16em;
+    font-size:.72em; font-weight:600;
+  }
+
+  /* timer */
+  .timer { margin-left:auto; text-align:right; line-height:1.05; }
+  .timer .time {
+    font-variant-numeric: tabular-nums;
+    font-weight:700; font-size: clamp(1.2rem, 2.4vw, 1.9rem);
+    color: var(--idle); transition: color .3s ease;
+    display:block;
+  }
+  .timer .target { font-size:.72em; color:var(--muted); }
+  .timer.is-ok   .time { color: var(--ok);   }
+  .timer.is-warn .time { color: var(--warn); }
+  .timer.is-over .time { color: var(--over); }
+
+  /* ---------- stage + slides ---------- */
+  .stage { flex:1 1 auto; position:relative; overflow:hidden; }   /* vangnet: inhoud kan nooit over de vaste balken/timer schilderen */
+  .slide {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; justify-content:center;
+    padding: 5vh 9vw;
+    opacity:0; visibility:hidden;
+    transition: opacity .35s ease;
+  }
+  .slide.active { opacity:1; visibility:visible; }
+
+  /* content-zware startblok-slides (4–7): bovenaan uitlijnen + compacter,
+     zodat ze nooit over de vaste balken lekken — ook niet op 1366×768 (beamer) */
+  .slide.dense            { justify-content:flex-start; padding-top:3.4vh; padding-bottom:2.6vh; }
+  .slide.dense .kicker    { margin-bottom:1rem; }
+  .slide.dense h2         { font-size: clamp(1.9rem, 4.4vw, 3rem); margin-bottom:.25em; }
+  .slide.dense .subline   { margin-top:.25rem; max-width:72ch; }   /* breder ⇒ minder regels ⇒ minder hoogte */
+  .slide.dense .prompt    { margin-top:1rem; }
+  .slide.dense .prompt .v { font-size: clamp(1.05rem, 2.1vw, 1.5rem); }
+  .slide.dense .checklist { margin-top:.8rem; gap:.45rem; }
+  .slide.dense .step .act  { font-size: clamp(.98rem, 1.6vw, 1.18rem); }
+  .slide.dense .step .note { font-size: clamp(.8rem, 1.25vw, .95rem); }
+  .slide.dense .strip     { margin-top:1.1rem; }
+  .slide.dense .anker     { margin-top:.85rem; padding-top:.7rem; max-width:80ch; }
+
+  .eyebrow {
+    text-transform:uppercase; letter-spacing:.18em;
+    font-size: clamp(.75rem, 1.3vw, 1rem);
+    font-weight:700; color:var(--clay);
+    margin-bottom: 1.4rem;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 7vw, 5.4rem);
+    line-height:1.04; font-weight:800; margin:0;
+    letter-spacing:-.015em;
+  }
+  h2 {
+    font-size: clamp(2rem, 5vw, 3.6rem);
+    line-height:1.06; font-weight:800; margin:0 0 .4em;
+    letter-spacing:-.01em;
+  }
+  .accent { color: var(--clay); }
+
+  /* ---------- cover ---------- */
+  .cover { align-items:center; text-align:center; }
+  .cover .subtitle {
+    font-size: clamp(1.1rem, 2.4vw, 1.7rem);
+    color: var(--muted); margin: 1.5rem 0 0; max-width: 24ch;
+    font-weight:400;
+  }
+  .noordster {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: clamp(1.2rem, 2.7vw, 2rem);
+    color: var(--clay);
+    margin-top: 2.6rem; padding-top: 2rem;
+    border-top: 2px solid var(--clay-soft);
+    max-width: 26ch;
+  }
+  .cover .practical {
+    margin-top: 3rem; font-size: clamp(.85rem,1.4vw,1rem); color:var(--muted);
+  }
+  .cover .practical kbd { font-family:inherit; color:var(--ink); font-weight:600; }
+
+  /* ---------- metafoor (twee kaarten) ---------- */
+  .cols {
+    display:grid; grid-template-columns:1fr 1fr; gap: 2.5vw;
+    margin-top: 2.5rem;
+  }
+  .card {
+    background: var(--card); border:1px solid var(--line);
+    border-radius: 16px; padding: clamp(1.4rem, 3vw, 2.4rem);
+    display:flex; flex-direction:column; gap:.9rem;
+  }
+  .card.is-clay { border-color: var(--clay); box-shadow: 0 1px 0 var(--clay) inset, 0 18px 40px -28px rgba(194,85,58,.5); }
+  .card .role {
+    text-transform:uppercase; letter-spacing:.14em; font-size:.78em;
+    font-weight:700; color:var(--muted);
+  }
+  .card.is-clay .role { color: var(--clay); }
+  .card .tool { font-size: clamp(1.3rem,2.6vw,2rem); font-weight:800; line-height:1.1; }
+  .card .line { font-size: clamp(1rem,1.9vw,1.3rem); color:var(--ink); line-height:1.4; }
+  .cue {
+    margin-top: 2.2rem; color: var(--muted);
+    font-size: clamp(.9rem,1.5vw,1.1rem);
+  }
+  .cue .arrow { color: var(--clay); font-weight:700; }
+
+  /* ---------- rol-badge: "wat doen we nu?" (Toonslide vs Startblok) ---------- */
+  .kicker { display:flex; align-items:center; gap:1rem; margin-bottom:1.4rem; }
+  .kicker .eyebrow { margin-bottom:0; }
+  .badge {
+    margin-left:auto; flex:0 0 auto; white-space:nowrap;
+    text-transform:uppercase; letter-spacing:.13em;
+    font-size: clamp(.62rem,1vw,.78rem); font-weight:700;
+    padding:.42em .95em; border-radius:99px;
+  }
+  .badge.show { color:var(--muted); background:var(--card); border:1px solid var(--line); }
+  .badge.do   { color:#fff;         background:var(--clay); border:1px solid var(--clay); }
+
+  .subline { font-size: clamp(1.05rem,2vw,1.45rem); color:var(--ink); line-height:1.45; max-width:42ch; margin:.4rem 0 0; }
+  .punch {
+    font-family: Georgia,"Times New Roman",serif; font-style:italic;
+    color:var(--clay); font-size: clamp(1.15rem,2.5vw,1.8rem); margin:1.4rem 0 0;
+  }
+
+  /* commando-hero (bv. /rewind als ongedaan-knop) */
+  .hero {
+    align-self:flex-start; display:inline-flex; flex-direction:column; gap:.35rem;
+    margin:1.7rem 0 .2rem;
+    background:var(--card); border:1px solid var(--clay); border-radius:14px;
+    padding:1.1rem 1.7rem; box-shadow:0 18px 40px -30px rgba(194,85,58,.5);
+  }
+  .hero .k   { text-transform:uppercase; letter-spacing:.14em; font-size:.72em; font-weight:700; color:var(--muted); }
+  .hero .v   { font-family: ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-weight:800; color:var(--clay); font-size: clamp(1.6rem,3.6vw,2.7rem); line-height:1; }
+  .hero .sub { font-size:.82em; color:var(--muted); }
+
+  /* ---------- startblok: verbatim prompt + praktijk-strip ---------- */
+  .prompt {
+    margin-top:1.4rem; max-width:48ch;
+    background:var(--clay-soft); border:1px solid var(--clay); border-left-width:5px;
+    border-radius:12px; padding: clamp(1.1rem,2.4vw,1.7rem) clamp(1.3rem,3vw,2rem);
+  }
+  .prompt .k { text-transform:uppercase; letter-spacing:.14em; font-size:.72em; font-weight:700; color:var(--clay); margin-bottom:.55rem; }
+  .prompt .v { font-size: clamp(1.15rem,2.4vw,1.7rem); line-height:1.42; font-weight:600; }
+
+  /* cheat-sheet-tokens: slash-commando's en toetsen */
+  .cmd { font-family: ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-weight:700; color:var(--clay); background:var(--clay-soft); border:1px solid var(--clay); border-radius:7px; padding:.05em .42em; }
+  .key { font-family: ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-weight:600; color:var(--ink);  background:var(--card);      border:1px solid var(--line); border-radius:6px; padding:.05em .42em; }
+  /* gewone-taal-prompt (wát je zégt, geen slash-commando) — rustige cursief i.p.v. rode chip, voorkomt een "muur van rood" */
+  .say { font-style:italic; font-weight:600; color:var(--ink); }
+
+  /* praktijk-strip: wat komt eruit / veilig / daarna */
+  .strip { display:flex; flex-wrap:wrap; gap:1.1rem 2.2rem; margin-top:1.9rem; }
+  .fact  { border-left:2px solid var(--line); padding-left:.95rem; max-width:32ch; }
+  .fact .k { display:block; text-transform:uppercase; letter-spacing:.14em; font-size:.7em; font-weight:700; color:var(--muted); margin-bottom:.28rem; }
+  .fact .v { font-size: clamp(.98rem,1.7vw,1.2rem); color:var(--ink); line-height:1.4; }
+
+  /* anker-cue onderaan een startblok */
+  .anker { margin-top:1.8rem; padding-top:1.1rem; border-top:1px solid var(--line); font-size: clamp(.95rem,1.6vw,1.16rem); color:var(--muted); max-width:52ch; }
+  .anker strong { color:var(--ink); }
+  .anker .arrow { color:var(--clay); font-weight:700; }
+
+  /* ---------- startblok-variant: afvinkbare checklist (daadje 2 — ruggengraat + #-sleuf) ---------- */
+  .checklist { list-style:none; margin:1.2rem 0 0; padding:0; display:flex; flex-direction:column; gap:.6rem; max-width:66ch; }
+  .step { display:flex; gap:.85rem; align-items:flex-start; cursor:pointer; }
+  .step .box {
+    flex:0 0 auto; width:1.3em; height:1.3em; margin-top:.16em;
+    border:2px solid var(--clay); border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:800; font-size:.92em; line-height:1; transition:background .15s ease;
+  }
+  .step.done .box { background:var(--clay); }
+  .step.done .box::after { content:"\2713"; }            /* ✓ */
+  .step .body { display:flex; flex-direction:column; gap:.14rem; }
+  .step .act { font-size: clamp(1rem,1.85vw,1.3rem); font-weight:600; line-height:1.34; }
+  .step.done .act { color:var(--muted); text-decoration:line-through; text-decoration-color:var(--clay); }
+  .step .note { font-size: clamp(.82rem,1.4vw,1rem); color:var(--muted); line-height:1.35; }
+  .step .tag {
+    display:inline-block; margin-left:.5rem; vertical-align:.06em;
+    text-transform:uppercase; letter-spacing:.12em; font-size:.6em; font-weight:700;
+    padding:.22em .62em; border-radius:99px; white-space:nowrap;
+  }
+  .step.done .tag { text-decoration:none; }
+  .tag.check  { color:var(--muted); background:var(--card);     border:1px solid var(--line); }
+  .tag.slot   { color:var(--clay);  background:var(--clay-soft); border:1px solid var(--clay); }
+  .tag.climax { color:#fff;         background:var(--clay);      border:1px solid var(--clay); }
+
+  /* ---------- slot-toonslides ---------- */
+  .cols.three { grid-template-columns:repeat(3,1fr); }
+  .prompt.ask { border-style:dashed; border-left-width:1px; background:var(--card); }   /* "bespreek dit", geen "type dit" */
+  .prompt.ask .k { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.4rem; }
+  .chip {
+    font-family: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    font-size: clamp(.85rem,1.5vw,1.05rem); font-weight:700;
+    color:var(--clay); background:var(--clay-soft); border:1px solid var(--clay);
+    border-radius:99px; padding:.3em .85em;
+  }
+
+  /* ---------- bottom chrome ---------- */
+  .progress { position:relative; width: 9rem; height:4px; background:var(--line); border-radius:99px; }
+  .progress .bar { position:absolute; left:0; top:0; height:100%; background:var(--clay); border-radius:99px; transition: width .35s ease; }
+  .counter { font-variant-numeric: tabular-nums; font-weight:600; color:var(--ink); }
+  .hints { margin-left:auto; }
+  .hints kbd {
+    font-family:inherit; font-weight:600; color:var(--ink);
+    background:var(--card); border:1px solid var(--line); border-radius:6px;
+    padding:.05em .4em; margin:0 .05em;
+  }
+  body.hints-off .hints { visibility:hidden; }
+</style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- ===== top chrome ===== -->
+    <header class="chrome top">
+      <div class="wordmark"><span class="dot">●</span> Studiedag AI · Claude Code</div>
+      <div class="beat" id="beatLabel">Beat 0 · Opening</div>
+      <div class="timer" id="timer">
+        <span class="time" id="timeReadout">0:00</span>
+        <span class="target" id="targetReadout">doel 0:04</span>
+      </div>
+    </header>
+
+    <!-- ===== slides ===== -->
+    <main class="stage" id="stage">
+
+      <!-- pagina 1 · cover -->
+      <section class="slide cover active" data-beat="0">
+        <div class="eyebrow">Studiedag onderwijs · 9 juni 2026</div>
+        <h1>Een AI in <span class="accent">jóuw</span> bestanden</h1>
+        <p class="subtitle">Claude Code — meedoen, niet alleen kijken.</p>
+        <p class="noordster">Het zit in jóuw bestanden. Je kunt niets stukmaken. Speel.</p>
+        <p class="practical">Laptops staan klaar en ingelogd · druk op <kbd>→</kbd> om te beginnen</p>
+      </section>
+
+      <!-- pagina 2 · metafoor (eerste toonslide) -->
+      <section class="slide" data-beat="0">
+        <div class="kicker">
+          <div class="eyebrow">Beat 0 · Opening — de metafoor</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>Balie of bureau?</h2>
+        <div class="cols">
+          <div class="card">
+            <div class="role">Achter de balie</div>
+            <div class="tool">ChatGPT · NotebookLM</div>
+            <div class="line">Je vraagt iets, krijgt een goed antwoord — en doet het werk daarna <strong>zélf</strong>.</div>
+          </div>
+          <div class="card is-clay">
+            <div class="role">Aan jóuw bureau</div>
+            <div class="tool">Claude Code</div>
+            <div class="line">Een collega mét toegang tot de archiefkast. Voert de klus <strong>echt uit</strong> in je eigen bestanden — en laat zien wat hij deed.</div>
+          </div>
+        </div>
+        <p class="cue"><span class="arrow">→</span> daarna naar de terminal in de demomap: het bewijs onder de belofte.</p>
+      </section>
+
+      <!-- pagina 3 · vangnet + Noordster (sluit beat 0) -->
+      <section class="slide" data-beat="0">
+        <div class="kicker">
+          <div class="eyebrow">Beat 0 · Opening — het vangnet</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>Je kunt niets <span class="accent">stukmaken</span>.</h2>
+        <p class="subline">Claude raakt jóuw échte bestanden aan — maar maakt vóór elke wijziging een momentopname.</p>
+        <div class="hero">
+          <span class="k">De ongedaan-knop</span>
+          <span class="v">/rewind</span>
+          <span class="sub">of <span class="key">Esc</span> <span class="key">Esc</span> — zet elke wijziging terug</span>
+        </div>
+        <p class="punch">Daarom: speel.</p>
+        <p class="cue"><span class="arrow">→</span> ik doe het zo eerst voor in de demomap, daarna typen jullie mee.</p>
+      </section>
+
+      <!-- pagina 4 · STARTBLOK daadje 1 (read-only overzicht) -->
+      <section class="slide dense" data-beat="1">
+        <div class="kicker">
+          <div class="eyebrow">Beat 1 · Daadje 1 — Overzicht</div>
+          <span class="badge do">Nu jij · → terminal</span>
+        </div>
+        <h2>&ldquo;Lees mijn hele map.&rdquo;</h2>
+        <div class="prompt">
+          <div class="k">Type dit — woordelijk</div>
+          <div class="v">Lees alle bestanden in deze map en geef me een overzicht: wat staat hier allemaal en waar gaat het over? Verander nog niets — ik wil eerst alleen zien wat je ziet.</div>
+        </div>
+        <div class="strip">
+          <div class="fact">
+            <span class="k">Wat komt eruit</span>
+            <span class="v">Eén overzicht dat je 5 losse bestanden samenvat — er wordt <strong>niets</strong> gewijzigd.</span>
+          </div>
+          <div class="fact">
+            <span class="k">Veilig want</span>
+            <span class="v">Read-only: dit schrijft niks. En tóch ligt <span class="cmd">/rewind</span> klaar.</span>
+          </div>
+          <div class="fact">
+            <span class="k">Daarna</span>
+            <span class="v"><span class="cmd">/clear</span> voor de volgende ronde — schone context.</span>
+          </div>
+        </div>
+        <p class="anker"><span class="arrow">&rarr; anker:</span> het las je <strong>hele map</strong> en raakte niets aan — dat is pijler 1: <strong>het handelt in jóuw omgeving</strong>.</p>
+      </section>
+
+      <!-- pagina 5 · STARTBLOK daadje 2 (ruggengraat + #-sleuf, afvinkbare checklist) -->
+      <section class="slide dense" data-beat="2">
+        <div class="kicker">
+          <div class="eyebrow">Beat 2 · Daadje 2 — Maken + inwerken</div>
+          <span class="badge do">Nu jij · &rarr; terminal</span>
+        </div>
+        <h2>Van losse bestanden naar één <span class="accent">webpagina</span>.</h2>
+        <p class="subline">Vijf stappen samen — stap 3 is van jóu: daar leert Claude je stijl.</p>
+        <ol class="checklist">
+          <li class="step">
+            <span class="box"></span>
+            <span class="body"><span class="act">Maak één overzicht van álle bestanden — zet de aanmeldingen er als nette <strong>tabel</strong> bij.</span></span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body"><span class="act">Controleer of alles klopt: heb ik iets gemist, of spreekt iets elkaar tegen?<span class="tag check">verifieer</span></span></span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act"><span class="cmd">#</span> onthoud: maak mijn overzichten voortaan altijd&hellip;<span class="tag slot">van jou</span></span>
+              <span class="note">bv. <em>max 1 A4 · korte kopjes · geen jargon</em> — één keer vastleggen, geldt elke sessie</span>
+            </span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act">Maak nu ook een korte <strong>uitnodiging</strong> voor de deelnemers.</span>
+              <span class="note">&larr; volgt je zojuist geleerde stijl — zónder dat je 'm herhaalt</span>
+            </span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body"><span class="act">Maak er een nette <strong>webpagina</strong> van (<span class="cmd">.html</span>) die je in de browser opent.<span class="tag climax">climax</span></span></span>
+          </li>
+        </ol>
+        <p class="anker"><span class="arrow">&rarr; anker:</span> het ving de botsing zélf (pijler 2: <strong>het verifieert zichzelf</strong>) én volgde daarna jóuw stijl vanzelf (pijler 3: <strong>het onthoudt hoe jíj werkt</strong>).</p>
+      </section>
+
+      <!-- pagina 6 · STARTBLOK daadje 3 (één woord — /actiepunten) -->
+      <section class="slide dense" data-beat="3">
+        <div class="kicker">
+          <div class="eyebrow">Beat 3 · Daadje 3 — /actiepunten</div>
+          <span class="badge do">Nu jij · &rarr; terminal</span>
+        </div>
+        <h2><span class="accent">Eén woord</span> — en het regelt de rest.</h2>
+        <div class="hero">
+          <span class="k">Typ alleen dit</span>
+          <span class="v">/actiepunten</span>
+          <span class="sub">en Claude loopt je hele map af — geen verdere uitleg nodig</span>
+        </div>
+        <p class="subline">Het vist élke verspreide to-do uit de bestanden en zet ze in één actielijst.</p>
+        <div class="strip">
+          <div class="fact">
+            <span class="k">Wat komt eruit</span>
+            <span class="v">Eén actielijst — alle losse to-do's uit de map bij elkaar.</span>
+          </div>
+          <div class="fact">
+            <span class="k">Veilig want</span>
+            <span class="v"><span class="cmd">/rewind</span> staat klaar — terugdraaien kan altijd.</span>
+          </div>
+          <div class="fact">
+            <span class="k">Geen code</span>
+            <span class="v">Je schreef deze skill niet — je vróég Claude 'm te máken. Praten, geen programmeren.</span>
+          </div>
+        </div>
+        <p class="anker"><span class="arrow">&rarr; anker:</span> één woord deed een klus die je niet hoefde uit te tekenen — dat is een <strong>skill</strong>: élke terugkerende klus leg je zo vast — daarna is het één woord.</p>
+      </section>
+
+      <!-- pagina 7 · STARTBLOK Beat 4 — context-management (4 micro-acties, afvinkbare checklist).
+           Vorm ← slide 5 (daadje 2). Prompts/zaalzinnen ← context-management-beat.md.
+           Zaal blijft op "bureau"; "harnas" = facilitator-intern (CONTEXT.md), valt níét in de zaal. -->
+      <section class="slide dense" data-beat="4">
+        <div class="kicker">
+          <div class="eyebrow">Beat 4 · Context-management — je bureau</div>
+          <span class="badge do">Nu jij · &rarr; terminal</span>
+        </div>
+        <h2>Hou je <span class="accent">bureau</span> schoon.</h2>
+        <p class="subline">Je contextvenster ís je bureau: hoe voller, hoe slechter het werk.</p>
+        <ol class="checklist">
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act">Zet de meter aan — je <em>beschrijft</em> 'm, je schrijft geen script: <span class="cmd">/statusline</span>.<span class="tag slot">de meter</span></span>
+              <span class="note">bv. <em>&ldquo;een balkje dat toont hoe vol mijn context zit&rdquo;</em> — Claude schrijft zelf het script</span>
+            </span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act">Twee keer dezelfde klus — kijk naar de meter: <span class="say">vat de map archief samen</span> &rarr; <span class="cmd">/clear</span> &rarr; <span class="say">&hellip; nu met een subagent</span>.<span class="tag climax">het hart</span></span>
+              <span class="note">eerst op jóuw bureau — de balk springt; uitbesteed — balk blijft laag</span>
+            </span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act">Roep de vaste junior bij naam: <span class="say">Gebruik de programma-checker</span>.<span class="tag check">callback</span></span>
+              <span class="note">de controle uit daadje 2, nu als herbruikbare agent — vindt dezelfde botsing terug</span>
+            </span>
+          </li>
+          <li class="step">
+            <span class="box"></span>
+            <span class="body">
+              <span class="act">Gericht laden i.p.v. hagel: <span class="say">@notulen-vorig-overleg.md wat zijn de actiepunten?</span><span class="tag slot">pinpoint</span></span>
+              <span class="note">&larr; <span class="cmd">/actiepunten</span> las de héle kast; met <span class="cmd">@</span> kies jíj één bestand</span>
+            </span>
+          </li>
+        </ol>
+        <p class="anker"><span class="arrow">&rarr; anker:</span> bureau schoonhouden, werk uitbesteden, gericht laden, een meter die meeloopt — <strong>dat is alles wat er om de AI heen zit</strong>. De AI is maar het halve verhaal; de winst zit in wat jíj <strong>bedient</strong>.</p>
+      </section>
+
+      <!-- pagina 8 · SLOT 1 — Benoemen: wat jullie deden heeft namen -->
+      <section class="slide" data-beat="5">
+        <div class="kicker">
+          <div class="eyebrow">Beat 5 · Afsluiting — benoemen</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>Wat jullie net deden, <span class="accent">heeft namen</span>.</h2>
+        <div class="cols three">
+          <div class="card">
+            <div class="role">Daadje 1 · lezen</div>
+            <div class="tool accent">Tools</div>
+            <div class="line">Het handelt in jóuw bestanden — niet in een los venster.</div>
+          </div>
+          <div class="card">
+            <div class="role">Daadje 2 · maken</div>
+            <div class="tool accent">Agentic</div>
+            <div class="line">Eén opdracht, meerdere stappen — het bedenkt zélf de route.</div>
+          </div>
+          <div class="card">
+            <div class="role">Daadje 3 · /actiepunten</div>
+            <div class="tool accent">Skill</div>
+            <div class="line">Een terugkerende klus, vastgelegd als één woord.</div>
+          </div>
+        </div>
+        <p class="cue">Geen vooraf-theorie — de namen landen nú, omdat je het al <strong>vóelde</strong>.</p>
+      </section>
+
+      <!-- pagina 9 · SLOT 2 — Regisseur-omkering -->
+      <section class="slide" data-beat="5">
+        <div class="kicker">
+          <div class="eyebrow">Beat 5 · Afsluiting — de omkering</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>Niet bang vóór de AI — <span class="accent">jíj regisseert 'm</span>.</h2>
+        <p class="subline">Je raakte je échte bestanden aan en er ging niets stuk. Geen geluk: jij hebt de regie-knoppen.</p>
+        <div class="strip">
+          <div class="fact">
+            <span class="k">Vooraf</span>
+            <span class="v"><span class="cmd">plan-mode</span> toont eerst het plan — jij keurt goed vóór er iets gebeurt.</span>
+          </div>
+          <div class="fact">
+            <span class="k">De grens</span>
+            <span class="v"><span class="cmd">/permissions</span> &amp; <span class="cmd">/sandbox</span> bepalen wat het mág aanraken.</span>
+          </div>
+          <div class="fact">
+            <span class="k">Achteraf</span>
+            <span class="v"><span class="cmd">/rewind</span> draait terug wat al gebeurde.</span>
+          </div>
+        </div>
+        <p class="punch">De AI voert uit. Jij regisseert.</p>
+      </section>
+
+      <!-- pagina 10 · SLOT 3 — Transfer: jouw eerste klus -->
+      <section class="slide" data-beat="5">
+        <div class="kicker">
+          <div class="eyebrow">Beat 5 · Afsluiting — transfer</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>En <span class="accent">jóuw</span> eerste klus?</h2>
+        <div class="prompt ask">
+          <div class="k">30 seconden · naar je buurman</div>
+          <div class="v">Welke rommelige map of terugkerende klus in jóuw week pak je hier als eerste mee aan?</div>
+        </div>
+        <p class="cue"><span class="arrow">&rarr;</span> je vertrekt met een <strong>concrete</strong> eerste klus, geen vaag idee — zoals je daarnet je bestanden bezat, bezit je nu de takeaway.</p>
+      </section>
+
+      <!-- pagina 11 · SLOT 4 — Takeaway-landkaart: de plattegrond -->
+      <section class="slide" data-beat="5">
+        <div class="kicker">
+          <div class="eyebrow">Beat 5 · Afsluiting — de plattegrond</div>
+          <span class="badge show">Kijk mee</span>
+        </div>
+        <h2>Dit was de begane grond. <span class="accent">Hier is de plattegrond.</span></h2>
+        <div class="cols">
+          <div class="card">
+            <div class="role">In je tas</div>
+            <div class="tool">De cheatsheet</div>
+            <div class="line">De commando's van vandaag op één kaart: <span class="cmd">/rewind</span> · <span class="cmd">#</span> · <span class="cmd">/clear</span> · <span class="cmd">/actiepunten</span>.</div>
+          </div>
+          <div class="card is-clay">
+            <div class="role">Verder spelen</div>
+            <div class="tool">Méér skills</div>
+            <div class="chips">
+              <span class="chip">/handoff</span><span class="chip">grill-me</span><span class="chip">prototype</span><span class="chip">…</span>
+            </div>
+          </div>
+        </div>
+        <p class="anker"><span class="arrow">&rarr;</span> <strong><span class="cmd">/handoff</span></strong> vat deze hele sessie samen in één commando. Klein geheim: het ontwerp van déze workshop is precies zó van AI naar AI doorgegeven.</p>
+      </section>
+
+      <!-- pagina 12 · SLOT 5 — slot op de Noordster (bookend met de cover) -->
+      <section class="slide cover" data-beat="5">
+        <div class="eyebrow">Studiedag AI · Claude Code</div>
+        <h1>Het zit in <span class="accent">jóuw</span> bestanden.</h1>
+        <p class="noordster">Je kunt niets stukmaken.<br>Speel.</p>
+      </section>
+
+    </main>
+
+    <!-- ===== bottom chrome ===== -->
+    <footer class="chrome bottom">
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <div class="counter"><span id="counter">01 / 12</span></div>
+      <div class="hints">
+        <kbd>←</kbd><kbd>→</kbd> bladeren · <kbd>T</kbd> timer · <kbd>R</kbd> reset · <kbd>F</kbd> scherm · <kbd>H</kbd> hints
+      </div>
+    </footer>
+
+  </div>
+
+<script>
+  // ---- data uit het draaiboek (cumulatieve einddoelen per beat, in seconden) ----
+  const BEAT_TARGET = { 0:240, 1:660, 2:1380, 3:1620, 4:2100, 5:2400 }; // 0:04 / 0:11 / 0:23 / 0:27 / 0:35 / 0:40
+  const BEAT_NAME   = { 0:'Opening', 1:'Daadje 1 — Overzicht', 2:'Daadje 2 — Maken + inwerken',
+                        3:'Daadje 3 — /actiepunten',
+                        4:'Context-management',   // Beat 4 = de "harnas"-beat (facilitator-intern); in de zaal blijft 't "bureau"
+                        5:'Afsluiting' };
+
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = 0;
+
+  const $ = id => document.getElementById(id);
+  const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+  function render() {
+    slides.forEach((s, n) => s.classList.toggle('active', n === i));
+    const beat = +slides[i].dataset.beat;
+    $('beatLabel').textContent = `Beat ${beat} · ${BEAT_NAME[beat]}`;
+    $('counter').textContent = `${String(i+1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')}`;
+    $('bar').style.width = `${((i+1)/slides.length)*100}%`;
+    paintTimer();
+  }
+
+  function go(d) {
+    const next = Math.min(slides.length-1, Math.max(0, i+d));
+    if (next === i) return;
+    // de klok start vanzelf zodra je de cover verlaat ("go")
+    if (i === 0 && next === 1 && !running) startTimer();
+    i = next; render();
+  }
+
+  // ---- timer ----
+  let elapsed = 0, running = false, tick = null;
+  function startTimer(){ if(running) return; running = true; tick = setInterval(()=>{ elapsed++; paintTimer(); },1000); }
+  function pauseTimer(){ running = false; clearInterval(tick); }
+  function toggleTimer(){ running ? pauseTimer() : startTimer(); paintTimer(); }
+  function resetTimer(){ pauseTimer(); elapsed = 0; paintTimer(); }
+
+  function paintTimer(){
+    const beat = +slides[i].dataset.beat;
+    const target = BEAT_TARGET[beat];
+    $('timeReadout').textContent = fmt(elapsed);
+    $('targetReadout').textContent = `doel ${fmt(target)}`;
+    const t = $('timer');
+    t.className = 'timer';                                   // reset
+    if (elapsed === 0 && !running) return;                   // idle = grijs
+    if      (elapsed > target)      t.classList.add('is-over');
+    else if (elapsed > target - 60) t.classList.add('is-warn');
+    else                            t.classList.add('is-ok');
+  }
+
+  // ---- bediening ----
+  document.addEventListener('keydown', e => {
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': e.preventDefault(); go(+1); break;
+      case 'ArrowLeft':  case 'ArrowUp':   case 'PageUp':            e.preventDefault(); go(-1); break;
+      case 't': case 'T': toggleTimer(); break;
+      case 'r': case 'R': resetTimer();  break;
+      case 'f': case 'F': document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); break;
+      case 'h': case 'H': document.body.classList.toggle('hints-off'); break;
+    }
+  });
+  $('stage').addEventListener('click', () => go(+1));
+
+  // checklist-stappen (daadje 2) afvinkbaar — klik tikt af zonder de slide te verspringen
+  document.querySelectorAll('.step').forEach(step =>
+    step.addEventListener('click', e => { e.stopPropagation(); step.classList.toggle('done'); }));
+
+  render();
+</script>
+</body>
+</html>
